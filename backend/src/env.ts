@@ -18,10 +18,21 @@ function numberFromEnv(name: string, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+function sourceModeFromEnv(): "web" | "local" {
+  const mode = process.env.DATA_SOURCE_MODE || "web";
+  if (mode === "web" || mode === "local") return mode;
+  throw new Error(`Invalid DATA_SOURCE_MODE: ${mode}. Expected "web" or "local".`);
+}
+
 export const env = {
   CLIENT_ORIGIN: process.env.CLIENT_ORIGIN || "http://localhost:3500",
   CONVEX_URL: required("CONVEX_URL"),
   PORT: numberFromEnv("PORT", 3501),
+  DATA_SOURCE_MODE: sourceModeFromEnv(),
+  LOCAL_CORPUS_DIR: process.env.LOCAL_CORPUS_DIR || "./local-corpus",
+  LOCAL_SEARCH_LIMIT: numberFromEnv("LOCAL_SEARCH_LIMIT", 10),
+  LOCAL_CHUNK_SIZE: numberFromEnv("LOCAL_CHUNK_SIZE", 3000),
+  LOCAL_CHUNK_OVERLAP: numberFromEnv("LOCAL_CHUNK_OVERLAP", 300),
 
   // Used by ./convex.ts to call internal Convex functions (e.g. agent-driven
   // row inserts). Optional today because no scheduled jobs run yet; required

@@ -9,6 +9,7 @@ import { buildPopulateAgent } from "../agents/populate.js";
 import { RunMetrics } from "../run-metrics.js";
 import { saveRunMetrics } from "../save-run-metrics.js";
 import { getSignal } from "../../abort-registry.js";
+import { getSourceMode } from "../../sources/index.js";
 
 /**
  * Server-set auth/run context threaded through every step.
@@ -99,10 +100,10 @@ Primary key columns: ${pkColumns.map((c) => c.name).join(", ") || "none"}
 Columns:
 ${columnsDesc}
 
-Can ALL primary key values for this dataset be enumerated from a single source URL (a directory page, registry, listing, catalog, or API)?
+Can ALL primary key values for this dataset be enumerated from a single source (a directory page, registry, listing, catalog, API, or local corpus file)?
 
-Answer "scraper" if yes — a single source lists all entities (e.g. YC company directory, Wikipedia list pages, product catalogs, government registries).
-Answer "search" if no — entities must be discovered through broad web searches with no single authoritative listing.
+Answer "scraper" if yes — a single source lists all entities (e.g. YC company directory, Wikipedia list pages, product catalogs, government registries, or a local corpus manifest).
+Answer "search" if no — entities must be discovered through broad source searches with no single authoritative listing.
 
 Respond with EXACTLY one word: scraper or search`;
 
@@ -195,14 +196,20 @@ const buildPromptStep = createStep({
       strategyNote = `\n\nNote: This dataset has an authoritative source${inputData.sourceUrl ? ` (${inputData.sourceUrl})` : ""}. Start your search there — it likely contains a directory or listing of all entities.`;
     }
 
+    const sourceMode = getSourceMode();
+    const sourceInstructions = sourceMode === "local"
+      ? `Search the local corpus broadly to find real entities that fit this dataset topic. Use source_search and source_fetch only; do not request arbitrary filesystem paths. Cite chunk IDs, local:// URIs, source files, snippets, and modified times when available. Do not invent rows not supported by local files.
+For each lead you find, call run_subagent with the primary key values and any context/chunk IDs/local:// URIs you have found.`
+      : `Search the web broadly to find real entities that fit this dataset topic.
+For each lead you find, call run_subagent with the primary key values and any context/URLs you have found.`;
+
     const prompt = `Dataset: ${inputData.datasetName}
 Description: ${inputData.description}
 
 Data fields to collect:
 ${columnsDesc}${pkNote}${manifestNote}${strategyNote}
 
-Search the web broadly to find real entities that fit this dataset topic.
-For each lead you find, call run_subagent with the primary key values and any context/URLs you have found.
+${sourceInstructions}
 If run_subagent returns ROW_LIMIT_REACHED, stop immediately and do not make any more tool calls.
 Stop the populate run as soon as the dataset reaches ${inputData.maxRowCount} rows.`;
 

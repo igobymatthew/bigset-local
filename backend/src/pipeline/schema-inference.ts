@@ -4,7 +4,13 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { DEFAULT_MODEL_IDS } from "../config/models.js";
 import { datasetSchemaSchema, type DatasetSchema } from "./types.js";
 
-const SYSTEM_PROMPT = `You are a data engineering assistant that converts natural-language prompts into structured dataset schemas. Given a user prompt describing a dataset they want to build, you produce a precise schema definition.
+function buildSystemPrompt(): string {
+  const sourceMode = process.env.DATA_SOURCE_MODE === "local" ? "local" : "web";
+  const sourceHintRule = sourceMode === "local"
+    ? "5. Set `source_hint` to a concise description of likely local corpus files or folders to search. Do not invent URLs for local corpus mode."
+    : "5. Set `source_hint` to a specific URL whenever possible (e.g. `https://www.ycombinator.com/companies?industry=Fintech`). Avoid vague descriptions.";
+
+  return `You are a data engineering assistant that converts natural-language prompts into structured dataset schemas. Given a user prompt describing a dataset they want to build, you produce a precise schema definition.
 
 Your job is to:
 
@@ -15,7 +21,7 @@ Your job is to:
    - \`search_fetch\` — the data lives on a static page or sitemap that can be fetched as HTML.
    - \`browser\` — the source is a JavaScript-heavy SPA, requires scroll/click to reveal items, or paginates client-side.
    - \`hybrid\` — unclear; the pipeline will try search_fetch first and fall back to browser.
-5. Set \`source_hint\` to a specific URL whenever possible (e.g. \`https://www.ycombinator.com/companies?industry=Fintech\`). Avoid vague descriptions.
+${sourceHintRule}
 6. Write a \`retrieval_hint\` for each column describing where/how the value can be found later. Downstream agents will use this to fill the column for each row.
 
 Rules:
@@ -25,6 +31,7 @@ Rules:
 - All column \`name\` values must be snake_case and unique.
 - Prefer concrete column choices over speculative ones — better to omit a column than guess wildly.
 - When a column is a scalar numeric rating (e.g. average score like 4.3/5 for restaurants, cafes, hotels, products, apps): name it generically (e.g. "rating" not "yelp_rating") and write a retrieval_hint explaining that review sites (Yelp, TripAdvisor, Google Maps) block direct page fetches, so the agent must extract ratings from **search result snippets**. The hint should say: "Search for \\"<entity name> rating reviews\\" and include location terms only when location is part of the entity identity. Look for ratings in snippets from TripAdvisor (\\"rated X.X of 5\\"), Yelp search listings (\\"X.X (N reviews)\\"), or aggregator sites (Birdeye, joe.coffee, giftly, Uber Eats, menufyy). Do NOT try to fetch yelp.com or tripadvisor.com directly — they block automated access. Accept ratings from any reputable source." If including a rating column, also add a "rating_source" text column so the agent records where the rating came from. Do not rename review-count or review-text fields to "rating" — keep those as distinct columns (e.g. "review_count") when the user explicitly asks for them.`;
+}
 
 function getModel(modelSlug?: string) {
   const apiKey = process.env.OPENROUTER_API_KEY;
@@ -57,7 +64,7 @@ async function callOnce(
   const { output } = await generateText({
     model,
     output: Output.object({ schema: datasetSchemaSchema }),
-    system: SYSTEM_PROMPT,
+    system: buildSystemPrompt(),
     maxOutputTokens: 4096,
     prompt,
   });

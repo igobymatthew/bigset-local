@@ -1,7 +1,9 @@
 import { Agent } from "@mastra/core/agent";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { buildSubagentTool } from "../tools/investigate-tool.js";
+import { sourceSearchTool, sourceFetchTool } from "../tools/source-tools.js";
 import { searchWebTool, fetchPageTool } from "../tools/web-tools.js";
+import { getSourceMode } from "../../sources/index.js";
 import type { AuthContext } from "../workflows/populate.js";
 import type { PopulateColumn } from "../../pipeline/populate.js";
 import type { RunMetrics } from "../run-metrics.js";
@@ -10,14 +12,17 @@ const openrouter = createOpenRouter({
   apiKey: process.env.OPENROUTER_API_KEY!,
 });
 
-function buildInstructions(maxRowCount: number): string {
-  return `You are an expert dataset builder. You conduct research using your web tools.
+function buildInstructions(maxRowCount: number, sourceMode = getSourceMode()): string {
+  const sourceDescription = sourceMode === "local"
+    ? "configured local corpus tools (source_search/source_fetch)"
+    : "web tools (search_web/fetch_page)";
+  return `You are an expert dataset builder. You conduct research using your ${sourceDescription}.
 You do broad research to see which rows to add, and then you spin up sub-agents that can do the deep research and fill in each row for you.
 Your job is to make sure you dispatch and manage your army of sub agents to build up a dataset with ${maxRowCount} rows in it. Stop as soon as the dataset reaches ${maxRowCount} rows.
 
 WORKFLOW:
-1. Understand the data that is is needed and do some research to find places on the web where this data may be obvious and easy to find, collect these links to see what the task of scraping the web is going to look like.
-If the dataset is to look at YC Companies, collect links for the YC Startup registry and so on.
+1. Understand the data that is needed and do research using the configured source. In web mode, find places on the web where this data may be obvious and easy to find. In local corpus mode, search the local corpus, fetch source documents, cite file provenance, and do not invent rows not supported by local files.
+If the dataset is to look at YC Companies in web mode, collect links for the YC Startup registry and so on. If the dataset is local, collect promising chunk IDs or local:// file URIs from source_search.
 
 2. Trigger sub agents. Start doing broad research and identify basic information of the rows in the dataset. Let's say you find a company named "Boody", trigger the run_subagent tool with all the necesarry context (links and places to look) so that it can go and effectivly fill in the data.
 
@@ -54,7 +59,17 @@ export function buildPopulateAgent(
     name: "Dataset Populate Orchestrator",
     instructions: buildInstructions(maxRowCount),
     model: openrouter(modelSlug),
-    tools: {
+    tools: getSourceMode() === "local" ? {
+      source_search: sourceSearchTool,
+      source_fetch: sourceFetchTool,
+      run_subagent: buildSubagentTool(
+        authorizedDatasetId,
+        authContext,
+        columns,
+        maxRowCount,
+        metrics,
+      ),
+    } : {
       search_web: searchWebTool,
       fetch_page: fetchPageTool,
       run_subagent: buildSubagentTool(
