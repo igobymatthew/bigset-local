@@ -24,12 +24,12 @@ const investigateInputSchema = z.object({
   context: z
     .string()
     .describe(
-      "All partial data already found: field values, URLs, snippets from search results",
+      "All partial data already found: field values, URLs or local source IDs, snippets from source search results, and provenance",
     ),
   urls: z
     .array(z.string())
     .optional()
-    .describe("Pages that likely contain this row's data — pass anything promising"),
+    .describe("Sources that likely contain this row's data — pass promising URLs in web mode or chunk IDs/local:// URIs in local corpus mode"),
   notes: z
     .string()
     .optional()
@@ -81,7 +81,7 @@ export function buildSubagentTool(
   return createTool({
     id: "run_subagent",
     description:
-      "Hand off a lead to a subagent that will research it deeply and insert a single row if it finds real, verified data. You MUST pass the primary key values (primary_keys) for the entity — the subagent will fill in the remaining columns. Also pass any URLs and context you have found.",
+      "Hand off a lead to a subagent that will research it deeply and insert a single row if it finds real, verified data. You MUST pass the primary key values (primary_keys) for the entity — the subagent will fill in the remaining columns. Also pass any URLs or local source IDs and context you have found.",
     inputSchema: investigateInputSchema,
     outputSchema: investigateOutputSchema,
     execute: async ({ entity_hint, primary_keys, context, urls, notes }) => {
@@ -114,7 +114,7 @@ export function buildSubagentTool(
           .join("\n");
         const urlsBlock =
           urls && urls.length > 0
-            ? `\nUseful URLs to start from:\n${urls.map((u) => `- ${u}`).join("\n")}`
+            ? `\nUseful sources to start from:\n${urls.map((u) => `- ${u}`).join("\n")}`
             : "";
         const notesBlock = notes ? `\nAdditional notes: ${notes}` : "";
 

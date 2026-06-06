@@ -83,8 +83,8 @@ export class RunMetrics {
   countToolCalls(toolCalls: unknown[]): void {
     for (const tc of toolCalls as any[]) {
       const name = tc.payload?.toolName ?? tc.toolName;
-      if (name === "search_web") this.searchCalls++;
-      else if (name === "fetch_page") this.fetchCalls++;
+      if (name === "search_web" || name === "source_search") this.searchCalls++;
+      else if (name === "fetch_page" || name === "source_fetch") this.fetchCalls++;
     }
   }
 

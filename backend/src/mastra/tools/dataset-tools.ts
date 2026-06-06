@@ -130,7 +130,7 @@ export function buildPopulateTools(
       sources: z
         .array(z.string())
         .optional()
-        .describe("URLs you visited or used to gather data for this row"),
+        .describe("URLs or local corpus source IDs/URIs you visited or used to gather data for this row"),
       row_summary: z
         .string()
         .optional()
@@ -264,7 +264,7 @@ export function buildPopulateTools(
       sources: z
         .array(z.string())
         .optional()
-        .describe("Updated source URLs where this data was verified"),
+        .describe("Updated source URLs or local corpus source IDs/URIs where this data was verified"),
       row_summary: z
         .string()
         .optional()

@@ -1,7 +1,9 @@
 import { Agent } from "@mastra/core/agent";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { buildPopulateTools } from "../tools/dataset-tools.js";
+import { sourceSearchTool, sourceFetchTool } from "../tools/source-tools.js";
 import { searchWebTool, fetchPageTool } from "../tools/web-tools.js";
+import { getSourceMode } from "../../sources/index.js";
 import type { AuthContext } from "../workflows/populate.js";
 import type { PopulateColumn } from "../../pipeline/populate.js";
 
@@ -9,7 +11,7 @@ const openrouter = createOpenRouter({
   apiKey: process.env.OPENROUTER_API_KEY!,
 });
 
-function buildInvestigateInstructions(columns: PopulateColumn[]): string {
+function buildInvestigateInstructions(columns: PopulateColumn[], sourceMode = getSourceMode()): string {
   const columnNames = columns.map((c) => c.name);
   const columnsDesc = columns
     .map(
@@ -18,28 +20,34 @@ function buildInvestigateInstructions(columns: PopulateColumn[]): string {
     )
     .join("\n");
 
+  const localMode = sourceMode === "local";
+  const searchTool = localMode ? "source_search" : "search_web";
+  const fetchTool = localMode ? "source_fetch" : "fetch_page";
+  const sourceNoun = localMode ? "local corpus documents" : "web pages";
+  const sourceFormat = localMode ? "chunk IDs or local:// URIs with file provenance" : "URLs";
+
   return `You research one entity and insert one row. Be fast — you have very few steps.
 
 Columns:
 ${columnsDesc}
 
 RULES:
-- Do NOT fetch the same URL twice. If a fetch worked, use the data you got.
+- Do NOT fetch the same source twice. If a fetch worked, use the data you got.
 - You have at most 6 tool calls total. Budget them: 1 fetch + 1 search + 1 fetch + 1 insert = done.
 - ALWAYS insert a row, even if some fields are incomplete. Use "" for unknown fields. Partial real data is better than no row.
-- Never fabricate values. Use "" for anything you cannot verify.
+- Never fabricate values. Use "" for anything you cannot verify. In local corpus mode, do not invent rows that are not supported by local files and cite file provenance.
 - insert_row rejects duplicates based on primary key columns. If you get a "Duplicate" error, do NOT retry — report INSERTED: false and move on.
 
 TOOL CALL FORMAT — every tool call argument must be a JSON object wrapped in curly braces:
-  search_web: {"query": "your search terms"}
-  fetch_page: {"url": "https://example.com"}
-  insert_row: {"data": {${columnNames.map((n) => `"${n}": "value"`).join(", ")}}, "sources": ["https://url-you-fetched.com"], "row_summary": "one line about this entity", "how_found": "step by step guide on how to extract the data so an agent in the future can do it too"}
+  ${searchTool}: {"query": "your search terms"}
+  ${fetchTool}: ${localMode ? '{"id_or_uri": "local:chunk-id or local://file"}' : '{"url": "https://example.com"}'}
+  insert_row: {"data": {${columnNames.map((n) => `"${n}": "value"`).join(", ")}}, "sources": ["${sourceFormat}"], "row_summary": "one line about this entity", "how_found": "step by step guide on how to extract the data so an agent in the future can do it too"}
 
 WORKFLOW:
-1. Fetch 1-2 of the provided URLs to get real data (if URLs were given).
+1. Fetch 1-2 of the provided ${sourceNoun} to get real data (if ${sourceFormat} were given).
 2. If you need more, run ONE search and fetch the best result.
 3. Call insert_row with whatever real data you have. Use "" for missing fields.
-   Include "sources" (URLs you fetched), "row_summary" (one line about this entity), and "how_found" (a step by step guide on how you found this data. eg, 1. fetch the contents of this url "<insert url>", 2. Look for the pricing field, and title name field, 3. etc...)
+   Include "sources" (${sourceFormat} you fetched), "row_summary" (one line about this entity), and "how_found" (a step by step guide on how you found this data with file provenance in local mode. eg, 1. fetch the source "<insert source>", 2. Look for the pricing field, and title name field, 3. etc...)
 4. Write your final response:
    INSERTED: true/false
    SUMMARY: one line
@@ -72,7 +80,11 @@ export function buildInvestigateAgent(
     instructions: buildInvestigateInstructions(columns),
     model: openrouter(modelSlug),
 
-    tools: {
+    tools: getSourceMode() === "local" ? {
+      insert_row,
+      source_search: sourceSearchTool,
+      source_fetch: sourceFetchTool,
+    } : {
       insert_row,
       search_web: searchWebTool,
       fetch_page: fetchPageTool,
