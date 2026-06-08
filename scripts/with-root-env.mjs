@@ -26,15 +26,26 @@ if (existsSync(rootEnvPath)) {
   }
 }
 
-const [command, ...args] = process.argv.slice(2);
+let [command, ...args] = process.argv.slice(2);
 if (!command) {
   console.error("Usage: node scripts/with-root-env.mjs <command> [...args]");
   process.exit(2);
 }
 
+if (process.platform === "win32") {
+  const npmRoot = resolve(dirname(process.execPath), "node_modules", "npm", "bin");
+  if (command === "npm") {
+    args = [resolve(npmRoot, "npm-cli.js"), ...args];
+    command = process.execPath;
+  } else if (command === "npx") {
+    args = [resolve(npmRoot, "npx-cli.js"), ...args];
+    command = process.execPath;
+  }
+}
+
 const child = spawn(command, args, {
   env: process.env,
-  shell: process.platform === "win32",
+  shell: false,
   stdio: "inherit",
 });
 
