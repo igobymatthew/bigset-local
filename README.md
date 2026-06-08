@@ -1,66 +1,66 @@
-<p align="center">
-  <img src="assets/banner.svg" alt="BigSet" width="100%" />
-</p>
+# BigSet Local
 
-<p align="center">
-  <strong>Build and maintain any dataset from the live web, that refreshes regularly</strong>
-</p>
-
-<p align="center">
-  <a href="https://github.com/tinyfish-io/bigset/stargazers"><img src="https://img.shields.io/github/stars/tinyfish-io/bigset?style=flat" alt="GitHub Stars" /></a>
-  <a href="https://github.com/tinyfish-io/bigset/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License" /></a>
-  <a href="https://github.com/tinyfish-io/bigset/issues"><img src="https://img.shields.io/github/issues/tinyfish-io/bigset" alt="Issues" /></a>
-  <a href="https://x.com/Tiny_Fish"><img src="https://img.shields.io/twitter/follow/Tiny_Fish?style=flat" alt="Follow TinyFish" /></a>
-</p>
+Build structured datasets from a local document corpus using BigSet's original orchestration, Convex data model, Mastra workflows, schema inference, and export flow.
 
 ---
 
-> ⚠️ **BigSet is experimental.** It works, sometimes surprisingly well, but expect rough edges. We're building in the open and shipping fast. Things will break, improve, and change. [Issues](https://github.com/tinyfish-io/bigset/issues) and feedback are very welcome.
+## Fork Notice
 
----
+This repository is an independent fork of `tinyfish-io/bigset`.
 
-## What Is BigSet?
+It is not affiliated with, endorsed by, maintained by, or supported by TinyFish or the original BigSet project going forward. The fork keeps the original AGPL-3.0 license and preserves much of the original application architecture, but its primary direction is **local corpus ingestion** rather than TinyFish-powered web data collection.
+
+TinyFish web mode still exists in the codebase for backward compatibility, but the intended default for this fork is:
+
+```env
+DATA_SOURCE_MODE=local
+```
+
+## What Is BigSet Local?
 
 You type a sentence:
 
-> *"YC companies that are currently hiring engineers, with their funding stage, location, and number of open roles."*
+> *"Build a dataset of invoices with vendor, invoice date, total, due date, payment terms, and source file."*
 
-BigSet infers the schema automatically, sends autonomous agents to research it on the live web, verifies what they find against real sources, deduplicates, and hands you a structured dataset. Download as CSV or XLSX. Set a refresh cadence (30 min, 6 hours, 12 hours, daily, weekly) and the agents re-run on schedule, pulling fresh data so the dataset never goes stale.
+BigSet Local infers the schema automatically, searches files in your configured local corpus, fetches matching source chunks, extracts rows, deduplicates, and hands you a structured dataset. Download as CSV or XLSX.
 
-**Any topic.** GPU prices. Competitor features. Research papers. Restaurant menus. Insurance quotes. Whatever you type, it builds. And keeps current.
+The first-pass local provider supports readable text files such as Markdown, text, JSON, CSV, and HTML. It does not add a vector database, OCR, or PDF parsing yet.
 
-You don't pick a scraper, write selectors, or point it at a URL. You just describe the data you care about, set a refresh cadence, and BigSet handles the rest.
+You do not pick a scraper, write selectors, or point the model at arbitrary filesystem paths. You configure a safe corpus directory on the server, describe the dataset you want, and the existing BigSet workflow runs against local files.
 
-Built on [TinyFish](https://www.tinyfish.ai?utm_source=github&utm_medium=organic&utm_campaign=bigset-developer-2026q2) APIs.
+See [docs/local-corpus-mode.md](docs/local-corpus-mode.md) for deeper details.
 
 
-## ✨ Why BigSet?
+## ✨ Why This Fork?
 
-At the end of the day, every interaction with the web, whether it's you or your AI agent, ultimately comes down to data. Prices, companies, jobs, research, availability, inventory. The web has all of it, scattered across millions of pages.
+The original BigSet focused on building datasets from the public web. This fork keeps that useful orchestration, but swaps the research source to local files.
 
-There are great tools out there for parts of this problem. Scraping frameworks that extract content from URLs you point them at. Search APIs that return ranked results. Pre-built actors for specific sites. Lead gen platforms that produce verified lists of people and companies. They work, and they work well for what they do.
+That makes it better suited for private or offline corpora such as:
 
-But the moment you need something that cuts across those categories, or something none of them cover, you're back to square one. Stitching together search, extraction, schema design, deduplication, verification, and a cron job to keep it fresh. For every dataset. Every time. The data is right there on the web. Getting it into a table you can use is still a project.
+- invoices
+- internal notes
+- markdown knowledge bases
+- exported JSON/CSV files
+- HTML documents
+- research folders
 
-BigSet closes that gap. One sentence in, verified structured data out, refreshed on whatever cadence you set. Your agents get live data to reason over; you get a table you can actually use.
-
-Any dataset. Any source. Always fresh. That's the idea.
+The goal is local document ingestion, not local scraping.
 
 ### How It Works
 
 1. **You describe the dataset** in plain English, as vague or specific as you like
-2. **AI infers the schema**: column names, types, primary keys, where to look on the web
-3. **An orchestrator agent** discovers entities via web search
-4. **Sub-agents fan out in parallel**: each one investigates a single entity, fetches real data, and inserts a verified row
+2. **AI infers the schema**: column names, types, primary keys, and source hints
+3. **A local source provider** scans and chunks files from `LOCAL_CORPUS_DIR`
+4. **Mastra agents** search/fetch local chunks and extract verified rows with provenance
 5. **You get a structured table**: browse it in the UI, export CSV or XLSX
-6. **Set a refresh cadence** and the agents re-run on schedule, keeping the dataset current automatically
 
 ## Things to Know Before You Start
 
 - **It's experimental.** Expect rough edges; schema inference isn't always perfect, and some topics work better than others.
-- **Dataset generation takes 2-5 minutes.** The agents are doing real web research: searching, fetching pages, verifying data. It's not instant, but the output is real.
-- **It works best for topics with publicly available web data.** If the information exists on public web pages, BigSet can probably find it. Data behind logins or paywalls is out of reach for now.
-- **Scheduled refresh keeps datasets current.** Set a cadence (30 min to weekly) and the agents re-run automatically. No manual re-runs.
+- **Dataset generation takes a few minutes.** The agents are searching, fetching, and extracting from local files. It's not instant.
+- **Local mode is lexical search only.** No vector database yet.
+- **Supported files are text-like.** `.txt`, `.md`, `.markdown`, `.json`, `.csv`, `.html`, and `.htm` are supported for MVP.
+- **The model cannot choose arbitrary paths.** Local fetches are limited to IDs/URIs returned by the configured source provider.
 - **Datasets are downloadable, not queryable.** You can browse in the UI and export CSV/XLSX. SQL query support is on the roadmap.
 
 ---
@@ -69,33 +69,46 @@ Any dataset. Any source. Always fresh. That's the idea.
 
 **Prerequisites:** [Docker](https://docs.docker.com/get-docker/) and [Make](https://www.gnu.org/software/make/)
 
-You'll also need API keys from three services (all free to set up):
+You'll need API keys from two services for local corpus mode:
 
 | Service | What it's for | Get your key |
 |---------|--------------|-------------|
-| **TinyFish** | Web search + page fetching | [tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=github&utm_medium=organic&utm_campaign=bigset-developer-2026q2) |
 | **OpenRouter** | LLM calls (schema inference + agents) | [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) |
 | **Clerk** | User authentication | [dashboard.clerk.com](https://dashboard.clerk.com) |
+
+TinyFish is only needed if you intentionally switch back to `DATA_SOURCE_MODE=web`.
 
 ### Step 1: Clone the repo
 
 ```bash
-git clone https://github.com/tinyfish-io/bigset.git
-cd bigset
+git clone https://github.com/igobymatthew/bigset-local.git
+cd bigset-local
 cp .env.example .env
 ```
 
-### Step 2: Set up TinyFish (web access)
+### Step 2: Enable local corpus mode
 
-TinyFish powers all web search and page fetching. Search and Fetch have generous rate limits.
+Edit `.env` and set:
 
-1. Go to [tinyfish.ai](https://www.tinyfish.ai?utm_source=github&utm_medium=organic&utm_campaign=bigset-developer-2026q2) and create an account
-2. Go to [API Keys](https://agent.tinyfish.ai/api-keys?utm_source=github&utm_medium=organic&utm_campaign=bigset-developer-2026q2) and create a key
-3. Paste it as `TINYFISH_API_KEY` in `.env`
+```env
+DATA_SOURCE_MODE=local
+LOCAL_CORPUS_DIR=./local-corpus
+LOCAL_SEARCH_LIMIT=10
+LOCAL_CHUNK_SIZE=3000
+LOCAL_CHUNK_OVERLAP=300
+```
+
+Create the local corpus folder and place supported files inside it:
+
+```bash
+mkdir -p local-corpus
+```
+
+In Docker dev mode, `./local-corpus` is mounted read-only into the backend and Mastra containers.
 
 ### Step 3: Set up OpenRouter (LLM)
 
-OpenRouter routes LLM calls to Claude Sonnet (schema inference) and Qwen (agents). It's pay-as-you-go; a dataset costs a few dollars in LLM usage.
+OpenRouter routes LLM calls for schema inference and agents. It's pay-as-you-go.
 
 1. Go to [openrouter.ai](https://openrouter.ai) and create an account
 2. Go to [Settings → Keys](https://openrouter.ai/settings/keys) and create an API key
@@ -129,7 +142,7 @@ Once everything is ready, you'll see:
 
 | Service | URL |
 |---------|-----|
-| **BigSet app** | [localhost:3500](http://localhost:3500) |
+| **App** | [localhost:3500](http://localhost:3500) |
 | **Convex dashboard** | [localhost:6791](http://localhost:6791) |
 | **Mastra Studio** (workflow inspector) | [localhost:4111](http://localhost:4111) |
 
@@ -141,7 +154,7 @@ Open [localhost:3500](http://localhost:3500) and click **Get started** to sign i
 
 ### Step 6 (optional): Load curated datasets
 
-BigSet includes 9 curated public datasets (AI companies hiring, GPU prices, model pricing, etc.) that show on the landing page:
+The original app includes curated public datasets that can show on the landing page:
 
 ```bash
 make seed-public-datasets
@@ -155,7 +168,7 @@ This is idempotent; safe to run multiple times.
 
 `make dev` is designed to handle everything — first run, subsequent runs, and recovery from bad state. You should never need to run any other setup command. Here's what it does, in order:
 
-1. **Validates your `.env`** — checks that all required API keys are set (Clerk, OpenRouter, TinyFish). Stops with a clear error if anything is missing.
+1. **Validates your `.env`** — checks that all required API keys are set. In local mode this means Clerk and OpenRouter; TinyFish is only required in web mode. Stops with a clear error if anything is missing.
 2. **Installs dependencies** — runs `npm install` in both `frontend/` and `backend/`. Silent if already up to date.
 3. **Starts the database layer** — brings up Postgres and Convex (self-hosted) first, since other services depend on them.
 4. **Waits for Convex** — polls the Convex health endpoint until it's ready (up to 120s).
@@ -190,6 +203,7 @@ Other commands you might use during development:
 |---------|-------------|
 | Missing `.env` | Error: "Run: cp .env.example .env" |
 | Missing API key | Error tells you exactly which key to set |
+| Missing TinyFish key in local mode | Not required when `DATA_SOURCE_MODE=local` |
 | Stale admin key (after `make clean`) | Detected automatically, regenerated |
 | Containers already running | No-op for running services, starts any that are missing |
 | Convex won't start | Error after 120s timeout — check Docker is running |
@@ -202,14 +216,32 @@ If you want a completely fresh start: `make clean` then `make dev`.
 
 | Variable | Required | Where to get it |
 |----------|----------|----------------|
-| `TINYFISH_API_KEY` | ✅ | [tinyfish.ai](https://agent.tinyfish.ai/api-keys?utm_source=github&utm_medium=organic&utm_campaign=bigset-developer-2026q2) → API Keys |
+| `DATA_SOURCE_MODE` | ✅ | Set to `local` for this fork's intended local corpus mode |
+| `LOCAL_CORPUS_DIR` | ✅ in local mode | Defaults to `./local-corpus`; place source files here |
+| `LOCAL_SEARCH_LIMIT` | Optional | Defaults to `10` |
+| `LOCAL_CHUNK_SIZE` | Optional | Defaults to `3000` |
+| `LOCAL_CHUNK_OVERLAP` | Optional | Defaults to `300` |
 | `OPENROUTER_API_KEY` | ✅ | openrouter.ai → Settings → Keys |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | ✅ | Clerk dashboard → API Keys |
 | `CLERK_SECRET_KEY` | ✅ | Clerk dashboard → API Keys |
 | `CLERK_JWT_ISSUER_DOMAIN` | ✅ | Clerk dashboard → Settings/Domains |
+| `TINYFISH_API_KEY` | Web mode only | Only required if `DATA_SOURCE_MODE=web` |
 | `CONVEX_SELF_HOSTED_ADMIN_KEY` | Auto | Auto-generated by `make dev` on first run |
 | `RESEND_API_KEY` | Optional | For "dataset ready" emails. Leave blank to skip. |
 | `NEXT_PUBLIC_POSTHOG_KEY` | Optional | For product analytics. Leave blank to disable. |
+
+Minimal local-mode changes after copying `.env.example`:
+
+```env
+DATA_SOURCE_MODE=local
+LOCAL_CORPUS_DIR=./local-corpus
+OPENROUTER_API_KEY=sk-or-...
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
+CLERK_SECRET_KEY=sk_test_...
+CLERK_JWT_ISSUER_DOMAIN=https://your-app.clerk.accounts.dev
+```
+
+Leave `TINYFISH_API_KEY` blank unless you intentionally use web mode.
 
 ---
 
@@ -221,7 +253,7 @@ If you want a completely fresh start: `make clean` then `make dev`.
 | Backend | Fastify, TypeScript (agent runner) |
 | Auth | [Clerk](https://clerk.com) |
 | Database | [Convex](https://convex.dev) (self-hosted) |
-| Data Collection | [TinyFish](https://www.tinyfish.ai?utm_source=github&utm_medium=organic&utm_campaign=bigset-developer-2026q2) APIs (Search, Fetch, Browser) |
+| Data Collection | Local source provider for filesystem corpus ingestion; TinyFish web provider remains optional compatibility code |
 | AI orchestration | [Mastra](https://mastra.ai) workflows + [Vercel AI SDK](https://sdk.vercel.ai) + [OpenRouter](https://openrouter.ai) → Claude Sonnet (schema inference + populate agent) |
 | Table view | [TanStack Table](https://tanstack.com/table) + [react-window](https://github.com/bvaughn/react-window) virtualization |
 | Exports | CSV (built-in) + XLSX ([SheetJS](https://sheetjs.com), dynamic-imported) |
@@ -230,7 +262,7 @@ If you want a completely fresh start: `make clean` then `make dev`.
 ## 📁 Project Structure
 
 ```text
-bigset/
+bigset-local/
 ├── frontend/            Next.js 16 — UI + Convex schema & functions
 │   ├── convex/          Convex functions, schema, authz + quota helpers
 ├── backend/             Fastify + Mastra — schema inference + populate agent
@@ -248,46 +280,22 @@ bigset/
 
 ## 🛣️ Roadmap
 
-We're building BigSet in the open. Here's what's coming:
+This fork is moving toward local document ingestion. Useful next steps include:
 
-- [ ] **TinyFish Browser + Agent integration** — For JS-heavy sites, SPAs, and pages that need interaction to reveal data.
-- [ ] **Agent-native API** — So your agents can create, query, and consume BigSet datasets programmatically. Build datasets on the fly, export them, feed them to your agents today. Next up: agents generate and query datasets directly.
+- [ ] **Cached local corpus index** — Avoid rescanning large corpora on every query.
+- [ ] **Optional PDF parsing** — Add PDF text extraction without OCR.
+- [ ] **Corpus status UI** — Show source mode, corpus path, supported file count, and indexing state.
+- [ ] **Agent-native API** — So your agents can create, query, and consume datasets programmatically.
 - [ ] **SQL query layer** — Query your datasets with SQL instead of just exporting.
 - [ ] **Per-cell source provenance** — Click any cell to see exactly where the data came from.
 - [ ] **Healer agents** — Automatically detect and fix broken or stale rows.
-- [ ] **Incremental updates** — Refresh only what changed instead of rebuilding the whole dataset.
+- [ ] **Incremental updates** — Refresh only changed local files instead of rebuilding the whole dataset.
 
 ---
 
-## 🏗 Building in Public
-
-BigSet is a work in progress. We're building in the open because the best ideas come from the people who actually want to use the thing.
-
-We'd love your feedback, ideas, or help building — come say hi:
-
-- 🐦 **Twitter:** [@Tiny_Fish](https://x.com/Tiny_Fish) for project updates
-- 🗣 **Twitter:** [@not_simantak](https://x.com/not_simantak) for the unfiltered version
-- 🐛 **GitHub Issues:** [Report bugs or request features](https://github.com/tinyfish-io/bigset/issues)
-
-
-## Star History
-
-<p align="center">
-  <a href="https://www.star-history.com/#tinyfish-io/bigset&type=date">
-    <img src="https://api.star-history.com/svg?repos=tinyfish-io/bigset&type=date&legend=top-left" alt="Star History Chart">
-  </a>
-</p>
-
-
 ## 🤝 Contributing
 
-<a href="https://github.com/tinyfish-io/bigset/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=tinyfish-io/bigset" />
-</a>
-
-^ This awesome team is behing BigSet! We'd love to have you on board :) 
-
-Contributions are very welcome — whether it's code, feedback, or just telling us what datasets you'd want to build.
+Contributions are welcome, especially around local corpus ingestion, provenance, Windows/Linux dev setup, and safer document parsing.
 
 1. Fork the repo
 2. Create a branch (`git checkout -b my-feature`)
@@ -295,7 +303,7 @@ Contributions are very welcome — whether it's code, feedback, or just telling 
 4. Run `bash scripts/verify-authz.sh` to confirm the authorization layer still holds
 5. Open a PR
 
-If you're not sure where to start, [open an issue](https://github.com/tinyfish-io/bigset/issues) or come say hi.
+If you're not sure where to start, open an issue in this fork.
 
 ## 📄 License
 
