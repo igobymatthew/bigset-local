@@ -32,6 +32,8 @@ dev: validate-dev-env install-deps
 validate-dev-env:
 	@test -f .env || { echo "Error: .env not found. Run: cp .env.example .env"; exit 1; }
 	@missing=""; \
+	source_mode="$$(grep '^DATA_SOURCE_MODE=' .env | cut -d= -f2-)"; \
+	source_mode="$${source_mode:-web}"; \
 	check_env() { \
 		key="$$1"; placeholder="$$2"; \
 		value="$$(grep "^$$key=" .env | cut -d= -f2-)"; \
@@ -39,7 +41,11 @@ validate-dev-env:
 			missing="$$missing $$key"; \
 		fi; \
 	}; \
-	check_env TINYFISH_API_KEY ""; \
+	if [[ "$$source_mode" == "web" ]]; then \
+		check_env TINYFISH_API_KEY ""; \
+	elif [[ "$$source_mode" != "local" ]]; then \
+		missing="$$missing DATA_SOURCE_MODE"; \
+	fi; \
 	check_env OPENROUTER_API_KEY sk-or-...; \
 	check_env NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY pk_test_...; \
 	check_env CLERK_SECRET_KEY sk_test_...; \
@@ -52,8 +58,14 @@ validate-dev-env:
 			case $$key in \
 				TINYFISH_API_KEY) \
 					echo "  ✗ $$key"; \
+					echo "    → Required only when DATA_SOURCE_MODE=web"; \
+					echo "    → For local corpus mode, set DATA_SOURCE_MODE=local"; \
 					echo "    → Create account → API Keys → Create Key"; \
 					echo "    https://agent.tinyfish.ai/api-keys?utm_source=github&utm_medium=organic&utm_campaign=bigset-developer-2026q2"; \
+					echo "";; \
+				DATA_SOURCE_MODE) \
+					echo "  ✗ $$key"; \
+					echo "    → Must be either web or local"; \
 					echo "";; \
 				OPENROUTER_API_KEY) \
 					echo "  ✗ $$key"; \

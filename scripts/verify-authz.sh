@@ -9,6 +9,10 @@ set -u
 CONVEX="${CONVEX_URL:-http://localhost:3210}"
 FRONTEND="${FRONTEND_URL:-http://localhost:3500}"
 FAIL=0
+if ! command -v node >/dev/null 2>&1; then
+  echo "Node.js is required. Install Node or ensure node is on PATH."
+  exit 1
+fi
 
 run_test() {
   local label="$1"
@@ -34,20 +38,29 @@ mutation() {
 }
 
 assert_success() {
-  python3 -c "import json,sys; d=json.load(sys.stdin); print('PASS' if d.get('status')=='success' else 'FAIL: '+d.get('errorMessage','?')[:60])"
+  node -e "let raw=''; process.stdin.on('data', d => raw += d); process.stdin.on('end', () => { const data = JSON.parse(raw); console.log(data.status === 'success' ? 'PASS' : 'FAIL: ' + String(data.errorMessage ?? '?').slice(0, 60)); });"
 }
 assert_error_contains() {
   local needle="$1"
-  python3 -c "import json,sys; d=json.load(sys.stdin); print('PASS' if '$needle' in d.get('errorMessage','') else 'FAIL: '+d.get('errorMessage','?')[:80])"
+  NEEDLE="$needle" node -e "let raw=''; process.stdin.on('data', d => raw += d); process.stdin.on('end', () => { const data = JSON.parse(raw); const message = String(data.errorMessage ?? ''); console.log(message.includes(process.env.NEEDLE) ? 'PASS' : 'FAIL: ' + String(data.errorMessage ?? '?').slice(0, 80)); });"
 }
 
-echo "════════════════════════════════════════════════════════════════"
+json_field() {
+  node -e "let raw=''; process.stdin.on('data', d => raw += d); process.stdin.on('end', () => { raw = raw.trim(); if (!raw) process.exit(2); let data; try { data = JSON.parse(raw); } catch { process.exit(3); } const value = data.value ?? []; console.log(value[0]?._id ?? ''); });"
+}
+
+echo "═══════════════════════════════════════════════════════════════"
 echo "  BigSet authorization verification"
 echo "  convex=$CONVEX  frontend=$FRONTEND"
 echo "════════════════════════════════════════════════════════════════"
 
-PUB_ID=$(query '{"path":"datasets:listPublic","args":{},"format":"json"}' \
-  | python3 -c "import json,sys; print(json.load(sys.stdin)['value'][0]['_id'])")
+PUBLIC_DATASETS_RESPONSE=$(query '{"path":"datasets:listPublic","args":{},"format":"json"}')
+PUB_ID=$(printf "%s" "$PUBLIC_DATASETS_RESPONSE" | json_field)
+PUB_STATUS=$?
+if [ "$PUB_STATUS" = "2" ] || [ "$PUB_STATUS" = "3" ]; then
+  echo "Convex did not return JSON from $CONVEX/api/query. Is the local dev stack running?"
+  exit 1
+fi
 if [ -z "${PUB_ID:-}" ]; then
   echo "No public dataset found. Seed curated data first (publicSeed:seedPublicDatasets)."
   exit 1
@@ -65,7 +78,7 @@ section "Anonymous WRITES — must all be rejected"
 run_test "anon datasets.listMine -> Not authenticated" \
   "$(query '{"path":"datasets:listMine","args":{},"format":"json"}' | assert_error_contains 'Not authenticated')"
 run_test "anon datasets.create -> Not authenticated" \
-  "$(mutation '{"path":"datasets:create","args":{"name":"x","description":"x","cadence":"daily","columns":[]},"format":"json"}' | assert_error_contains 'Not authenticated')"
+  "$(mutation '{"path":"datasets:create","args":{"name":"x","description":"x","refreshCadence":"daily","maxRowCount":10,"columns":[]},"format":"json"}' | assert_error_contains 'Not authenticated')"
 run_test "anon datasets.updateStatus -> Not authenticated" \
   "$(mutation "{\"path\":\"datasets:updateStatus\",\"args\":{\"id\":\"$PUB_ID\",\"status\":\"paused\"},\"format\":\"json\"}" | assert_error_contains 'Not authenticated')"
 run_test "anon datasets.remove -> Not authenticated" \
@@ -95,7 +108,7 @@ echo ""
 if [ "$FAIL" = "0" ]; then
   echo "════════════════════════════════════════════════════════════════"
   echo "  ALL CHECKS PASSED ✓"
-  echo "════════════════════════════════════════════════════════════════"
+  echo "═══════════════════════════════════════════════════════════════"
   exit 0
 else
   echo "════════════════════════════════════════════════════════════════"
